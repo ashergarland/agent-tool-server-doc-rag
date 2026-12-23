@@ -58,4 +58,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run package:smoke
+      - run: npm run artifact:conformance

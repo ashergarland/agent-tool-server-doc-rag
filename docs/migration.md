@@ -4,7 +4,9 @@ This repository migrated from a self-hosted application shell to the thin-capabi
 `ashergarland/agent-tool-server-template@4b5a5d93c99614a6ca64d65e10f56918c45f1472`.
 
 Agent Tool Platform is pinned to
-`ashergarland/agent-tool-platform@98ec8162fb11d5c04aee9e6f7b3625a472a0180d`.
+`ashergarland/agent-tool-platform@4b1e9353d8c39748cc192d69e4d9c8cc319b0c03` (v0.5.1), with the
+published `@agent-tool-platform/runtime` and `@agent-tool-platform/testkit` packages pinned to
+`0.5.1`.
 
 ## Preserved capability behavior
 
