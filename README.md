@@ -46,8 +46,8 @@ security workflows, and release mechanics.
 The integration is pinned to:
 
 - D4 template `4b5a5d93c99614a6ca64d65e10f56918c45f1472`
-- Agent Tool Platform `98ec8162fb11d5c04aee9e6f7b3625a472a0180d`
-- `@agent-tool-platform/runtime` and `@agent-tool-platform/testkit` `0.1.3`
+- Agent Tool Platform `4b1e9353d8c39748cc192d69e4d9c8cc319b0c03` (v0.5.1)
+- `@agent-tool-platform/runtime` and `@agent-tool-platform/testkit` `0.5.1`
 
 ## Run the capability
 
@@ -230,19 +230,15 @@ npm run metadata:validate
 npm run eval:retrieval
 npm run test:benchmark
 npm run package:smoke
+npm run artifact:conformance
 npm audit --omit=dev --audit-level=high
 ```
 
-Deployment validation uses the exact Platform source revision rather than copying its schema:
+Deployment validation uses the published Platform 0.5.1 validator and testkit:
 
 ```bash
-git clone https://github.com/ashergarland/agent-tool-platform.git ../agent-tool-platform
-git -C ../agent-tool-platform checkout --detach 98ec8162fb11d5c04aee9e6f7b3625a472a0180d
-npm --prefix ../agent-tool-platform ci
-npm --prefix ../agent-tool-platform run build
-
-AGENT_TOOL_PLATFORM_CHECKOUT=../agent-tool-platform npm run deployment:validate
-AGENT_TOOL_PLATFORM_CHECKOUT=../agent-tool-platform npm run deployment:conformance
+npm run deployment:validate
+npm run deployment:conformance
 ```
 
 `npm run package:smoke` builds and packs the real package, installs it into a temporary external
@@ -250,11 +246,22 @@ consumer, retrieves cited evidence from a disposable corpus, and verifies determ
 not-configured behavior from a second packaged process. It publishes nothing and removes its
 temporary files.
 
+`npm run artifact:conformance` packs the same package and verifies the exact archive integrity,
+external materialization, declared bin, repeat verification, lifecycle-script prohibition,
+constrained launch, and tamper rejection using the Platform 0.5.1 contract. CI runs this check on
+Linux and Windows.
+
 ## Release metadata
 
 Source keeps package and server metadata at `0.0.0-development`. Stable `vX.Y.Z` tags are the
 authoritative versions; the pinned shared Platform release workflow stamps metadata only on its
 runner. No package, release, deployment, or remote endpoint is created by repository validation.
+
+After publication, register only the released `agent-tool-server-doc-rag` npm version with its
+registry tarball URL, published `dist.integrity`, provenance and `gitHead`. The local package bin is
+`agent-tool-doc-rag` (`dist/stdio.js`); consumers configure `CORPUS_SOURCE=filesystem` and an
+absolute `DOCS_ROOT`. Do not add a hosted registry profile: this repository has no hosted
+deployment, listener, cloud credentials, or remote corpus source.
 
 ## License
 
