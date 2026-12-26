@@ -3,7 +3,8 @@
 This repository's [capability specification](docs/capability-specification.md) records proposed
 observable contracts, owners, evidence, and open gaps. Treat it as advisory until maintainers accept
 a proposed rule. Source and tests describe implementation; they do not establish intent or
-end-to-end readiness by themselves.
+end-to-end readiness by themselves. Record the reviewed base revision and overlapping work; when
+sources disagree, record both claims and request an owner decision rather than choosing silently.
 
 For an observable behavior change, include in the same pull request:
 

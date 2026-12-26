@@ -18,7 +18,7 @@ Lifecycle and evidence are separate:
 | --- | --- |
 | `unassigned` | Behavior is observed, but no owner decision assigns intent. |
 | `proposed` | This specification proposes the rule; the owner has not accepted it. |
-| `supported` | Repository guidance explicitly commits to the rule. This is not a claim of hosted or end-to-end support. |
+| `supported` | The owner has explicitly approved the rule in repository guidance or review. This is not a claim of hosted or end-to-end support. |
 | `deprecated` | An owner has announced that the rule should no longer be used. |
 | `retired` | An owner has removed the rule and its replacement or removal is recorded. |
 
@@ -31,9 +31,22 @@ Lifecycle and evidence are separate:
 Tests establish behavior only for their exercised inputs. Mocks, fixtures, metadata, conformance
 harnesses, and local validation do not prove external-provider operation, deployment, correctness
 for every corpus, or end-to-end readiness. Record discrepancies instead of treating code as an
-owner decision. No rules are marked deprecated or retired in this draft.
+owner decision. A verified observation is not automatically supported intent. Only the owner can
+approve a proposed rule or change a rule's lifecycle. No rules are marked deprecated or retired in
+this draft.
 
 ## Rule register
+
+### Coverage map
+
+| Public surface or behavior | Local rule | Representative evidence | Gap |
+| --- | --- | --- | --- |
+| `search_docs` input/output and read-only boundary | DRAG-01 | Tool definition; search unit tests | Caller answer generation is outside this capability. |
+| Local configuration, corpus admission, and isolation | DRAG-02 | Configuration schema; filesystem and policy tests | Full allow/ignore lists remain source-controlled. |
+| Build, refresh, and retrieval readiness | DRAG-03 | Index lifecycle and search unit tests | No external deployment evidence. |
+| Chunking, provenance, truncation, and merging | DRAG-04 | Chunking and provenance tests | No composed test from heading chunker through merger. |
+| Ranking, thresholds, limits, and insufficient evidence | DRAG-05, DRAG-06 | Ranking evaluation and benchmark tests | Fixtures do not generalize to arbitrary corpora or answer generation. |
+| Platform transports and discovery metadata | DRAG-07 | Platform conformance tests; local metadata validator wiring | No external source-catalog or Platform Registry acceptance. |
 
 ### DRAG-01 — Read-only `search_docs` surface
 
@@ -346,7 +359,8 @@ owner decision. No rules are marked deprecated or retired in this draft.
 ### DRAG-07 — Transport and metadata ownership boundary
 
 - **Owner:** Platform maintainers own generic transport/application behavior; Doc RAG maintainers
-  own this capability's tool and local metadata. An external catalog owner is not assigned here.
+  own this capability's tool and local metadata; standalone source-catalog maintainers own that
+  catalog. The Platform Registry contract owner is not assigned in this repository.
 - **Lifecycle / evidence:** transport boundary `supported` / `partial`; external catalog mapping
   `unassigned` / `missing`.
 - **Controlling contract and revision:** [`package.json`](../package.json) and
@@ -362,9 +376,12 @@ owner decision. No rules are marked deprecated or retired in this draft.
 - **Metadata boundary:** `npm run metadata:validate` points the local Platform metadata validator
   at `server.json`, `package.json`, and the example registry-entry helper. Passing that local
   validation is not a submission to, acceptance by, or registration in either the standalone
-  source catalog or the Platform Registry. The example helper is not a direct catalog submission
-  contract. Keep those destinations distinct and identify the target's controlling schema before
-  proposing a submission.
+  source catalog or the Platform Registry. The standalone
+  [source catalog's contributor contract](https://github.com/ashergarland/agent-tool-server-registry/blob/6fa7d51c1b4186688255905ac7ad3f08c0f377fa/CONTRIBUTING.md)
+  describes a separate `catalog.json` PR containing only broad discovery/lifecycle fields; this
+  repository's example helper is not that direct catalog entry. Keep the source catalog and
+  Platform Registry distinct and identify the target's controlling schema before proposing a
+  submission.
 - **Positive acceptance:** local metadata validation is reported only as local structural
   validation; a profile description matches the actual local filesystem/stdio capability.
 - **Negative acceptance:** do not claim a hosted listener, external catalog registration, or
