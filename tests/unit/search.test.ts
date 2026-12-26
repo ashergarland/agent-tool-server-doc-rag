@@ -169,14 +169,22 @@ describe('documentation search service', () => {
 
   it('distinguishes a current completed no-match from incomplete ranking', async () => {
     const files = Object.fromEntries([
-      ...Array.from({ length: 520 }, (_, index) => [
-        `a/${String(index).padStart(4, '0')}.md`,
-        `# Notes\n\nAlpha evidence number ${index}.`,
-      ]),
-      ...Array.from({ length: 800 }, (_, index) => [
-        `b/${String(index).padStart(4, '0')}.md`,
-        `# Notes\n\nUnrelated filler number ${index}.`,
-      ]),
+      ...Array.from(
+        { length: 520 },
+        (_, index) =>
+          [
+            `a/${String(index).padStart(4, '0')}.md`,
+            `# Notes\n\nAlpha evidence number ${index}.`,
+          ] as const,
+      ),
+      ...Array.from(
+        { length: 800 },
+        (_, index) =>
+          [
+            `b/${String(index).padStart(4, '0')}.md`,
+            `# Notes\n\nUnrelated filler number ${index}.`,
+          ] as const,
+      ),
       ['target/evidence.md', '# Notes\n\nAlpha evidence target.'],
     ]);
     const stack = await createTestStack(new MemoryCorpusSource(files));

@@ -31,6 +31,31 @@ below, not owner approval or a claim about all corpora.
 
 ## Checks and gaps
 
-Planned: targeted local tests, then applicable existing validation commands. No credentials,
-live providers, deployment, publish, or merge. Record actual results and any behavior mismatch here
-without converting an observation into a product decision.
+Evidence at the base plus this change:
+
+- DRAG-04: [`search-provenance.test.ts`](../tests/unit/search-provenance.test.ts) passes Markdown
+  through the real chunker and selection, including reverse ranking, citation coverage, and an
+  adjacent heading transition. This verifies those fixture cases, not every Markdown layout.
+- DRAG-06: [`search.test.ts`](../tests/unit/search.test.ts) exercises stale empty and unmatched
+  snapshots, a current no-match, and a real lexical ranking interrupted via its injected clock.
+  The timeout fixture first proves the target evidence is retrievable when ranking completes.
+  A reentrant snapshot seam exercises the queue-full rate-limit error separately.
+
+Checks actually run:
+
+- `npm ci --ignore-scripts` on Node 24.22.1; all subsequent checks used Node 22.23.5.
+- Targeted `npx vitest run tests/unit/search-provenance.test.ts tests/unit/search.test.ts`: 24 passed.
+- `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run test:coverage` (114 tests),
+  `npm run build`, `npm run openapi:emit`, `npm run metadata:validate`, `npm run eval:retrieval`,
+  and `npm run test:benchmark`: passed. `npm audit --omit=dev --audit-level=high`: zero findings.
+- Ran the built stdio server against `tests/fixtures/corpus`: `rotate API keys` returned `ok` and
+  cited `guides/authentication.md`.
+- Offline `npm run package:smoke` failed because the Platform runtime package was not cached;
+  offline `npm run artifact:conformance` failed during bounded npm materialization. Packaged
+  consumer verification remains open.
+
+Gaps: ordinary searches execute synchronously, so the existing parallel-call queue test does not
+demonstrate actual refusal; the new queue test reaches that branch by reentrancy, not by normal
+concurrent traffic. This is an observation, not a decision to change queue behavior. The tests do
+not establish external-provider operation, deployment, or general behavior for every corpus.
+No credentials, live providers, deployment, publish, or merge were used.
