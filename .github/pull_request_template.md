@@ -2,6 +2,17 @@
 
 <!-- What changed and why? -->
 
+## Contract and documentation impact
+
+- These prompts are advisory; they do not add a CI gate.
+- [ ] For an observable behavior change, propose the affected spec rule(s), owner(s),
+      lifecycle/evidence status, controlling contract revision/version, checks, and unresolved gaps
+      before implementation.
+- [ ] Include a positive and a negative acceptance example for each proposed behavior change.
+- [ ] After implementation, verify the examples and synchronize the specification, README, schema
+      references, and runbooks as applicable in this pull request.
+- [ ] For an internal change with no observable effect, explain why and record checks and gaps.
+
 ## Validation
 
 - [ ] Formatting, linting, typechecking, tests/coverage, and build pass
