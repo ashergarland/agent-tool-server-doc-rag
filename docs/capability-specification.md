@@ -51,8 +51,9 @@ this draft.
 ### DRAG-01 — Read-only `search_docs` surface
 
 - **Owner:** Doc RAG maintainers; Platform maintainers own shared transport projection.
-- **Lifecycle / evidence:** `supported` / `verified` for the local tool schema and bounded search
-  contract; transport parity is assessed separately in DRAG-06.
+- **Lifecycle / evidence:** `unassigned` / `verified` for the locally exercised tool schema and
+  bounded search cases; transport parity is assessed separately in DRAG-07. No explicit owner
+  decision approving this entire rule was found.
 - **Controlling contract and revision:** [`src/tools/definitions.ts`](../src/tools/definitions.ts)
   at the baseline SHA above;
   `@agent-tool-platform/runtime` and `@agent-tool-platform/testkit` `0.5.1`.
@@ -80,8 +81,8 @@ this draft.
 ### DRAG-02 — Configuration, corpus admission, and isolation
 
 - **Owner:** Doc RAG maintainers.
-- **Lifecycle / evidence:** `supported` / `verified` for the filesystem admission and isolation
-  cases listed below.
+- **Lifecycle / evidence:** `unassigned` / `verified` for the filesystem admission and isolation
+  cases listed below. No explicit owner decision approving this entire rule was found.
 - **Controlling contract and revision:** [`schemas/local-configuration.schema.json`](../schemas/local-configuration.schema.json)
   (`local-configuration:v1`) describes the local filesystem profile;
   [`src/config/index.ts`](../src/config/index.ts) is the runtime environment parser and supplies
@@ -115,9 +116,9 @@ this draft.
 
 - **Owner:** Doc RAG maintainers for index state; Platform maintainers for process/readiness
   aggregation.
-- **Lifecycle / evidence:** `supported` / `verified` for initial build, empty-index distinction,
+- **Lifecycle / evidence:** `unassigned` / `verified` for initial build, empty-index distinction,
   last-good refresh behavior, and unconfigured retrieval; initial-failure and deadline projections
-  have partial coverage.
+  have partial coverage. No explicit owner decision approving this entire rule was found.
 - **Controlling contract and revision:** [`src/indexing/lifecycle.ts`](../src/indexing/lifecycle.ts)
   and [`src/search/service.ts`](../src/search/service.ts) at the baseline SHA; configuration in
   [`src/config/index.ts`](../src/config/index.ts).
@@ -136,7 +137,7 @@ this draft.
 - **Positive acceptance:** after a successful build, a matching query returns `ok`; after a refresh
   failure with a last-good index, matching evidence remains available as `degraded`.
 - **Negative acceptance:** an unconfigured process returns `unavailable`, not a successful empty
-  answer; a successfully built empty corpus returns `no_match` with `corpus_empty`.
+  answer; a successfully built, non-degraded empty corpus returns `no_match` with `corpus_empty`.
 - **Open gaps:** readiness aggregation and process startup are Platform-owned; local conformance
   assertions do not establish behavior in an external deployment.
 
@@ -144,8 +145,8 @@ this draft.
 
 - **Owner:** Doc RAG maintainers.
 - **Lifecycle / evidence:** `proposed` / `partial`. Chunking and provenance are explicit repository
-  behavior; the exact merge rule is proposed here, and the cross-stage heading-boundary case is not
-  tested end-to-end.
+  behavior; the exact merge rule is proposed here as specification intent, although current code
+  implements the observed rule. The cross-stage heading-boundary case is not tested end-to-end.
 - **Controlling contract and revision:** [`src/indexing/chunking.ts`](../src/indexing/chunking.ts)
   and [`src/search/service.ts`](../src/search/service.ts) at the baseline SHA; result fields are
   bounded by [`src/tools/definitions.ts`](../src/tools/definitions.ts).
@@ -173,13 +174,14 @@ this draft.
   uses hand-built chunks for merge behavior, while
   [`tests/indexing/chunking.test.ts`](../tests/indexing/chunking.test.ts) tests heading chunking
   separately. A composed fixture proving actual heading-produced chunks through selection/merging
-  is not present.
+  is not present; owner approval of this proposed merge contract is also open.
 
 ### DRAG-05 — Lexical ranking, evidence threshold, and output budgets
 
 - **Owner:** Doc RAG maintainers.
-- **Lifecycle / evidence:** `supported` / `verified` for the committed deterministic evaluation
-  cases; `partial` for claims beyond those fixtures.
+- **Lifecycle / evidence:** `unassigned` / `verified` for the committed deterministic evaluation
+  cases; `partial` for claims beyond those fixtures. No explicit owner decision approving this
+  entire rule was found.
 - **Controlling contract and revision:** [`src/indexing/inverted-index.ts`](../src/indexing/inverted-index.ts),
   [`src/search/service.ts`](../src/search/service.ts), and
   [`src/config/index.ts`](../src/config/index.ts) at the baseline SHA. BM25 is the default; TF-IDF
@@ -196,11 +198,13 @@ this draft.
   thresholds, candidate and deadline limits, duplicate removal, per-source caps, and output
   budgets. Scores are bounded normalized lexical shares, not probabilities, confidence, or
   correctness.
-- **Limitations and recovery:** an empty or weak lexical match returns `no_match`; broaden or
-  rephrase a query only when the corpus has the supporting content. Do not lower a threshold to
-  imply evidence where none exists. Truncation and reached limits are explicit. If the bounded
-  concurrency queue is full or saturated, the request is rejected with a rate-limit error; retry
-  shortly.
+- **Limitations and recovery:** a completed search against a non-degraded index with an empty
+  corpus or no candidate meeting the evidence threshold returns `no_match`. Stale-index or ranking
+  deadline conditions take precedence and return `degraded`, including when there are zero
+  matches/results; see DRAG-06. Do not infer insufficient corpus evidence from an incomplete timed
+  out search. Do not lower a threshold to imply evidence where none exists. Truncation and reached
+  limits are explicit. Queue saturation is different: a full queue or a wait that exceeds its
+  bound rejects the request with a rate-limit error and no search response/status; retry shortly.
 - **Positive acceptance:** a benchmark query retrieves a matching fixture passage with source and
   line provenance and remains within the configured result/output bounds.
 - **Negative acceptance:** an out-of-corpus query or a query containing only common/function terms
@@ -212,19 +216,28 @@ this draft.
 
 - **Owner:** Doc RAG maintainers for retrieval statuses; the calling agent/application owns answer
   generation and claim selection.
-- **Lifecycle / evidence:** `supported` / `verified` for the status cases covered by unit and
-  benchmark tests; timeout-to-status projection is only partially covered.
+- **Lifecycle / evidence:** `unassigned` / `verified` for the status cases covered by unit and
+  benchmark tests; timeout-to-status projection is only partially covered. No explicit owner
+  decision approving this entire rule was found.
 - **Controlling contract and revision:** [`src/search/service.ts`](../src/search/service.ts) and
   [`src/tools/definitions.ts`](../src/tools/definitions.ts) at the baseline SHA.
 - **Representative evidence:** [`tests/unit/search.test.ts`](../tests/unit/search.test.ts)
   (unconfigured, empty, weak evidence, stale index) and
   [`tests/retrieval/benchmark.test.ts`](../tests/retrieval/benchmark.test.ts) (positive and
   insufficient-context corpus).
-- **Observable result:** status means:
-  - `ok`: results were returned from a usable, non-degraded index.
-  - `no_match`: the corpus was empty or no candidate met the evidence threshold.
-  - `degraded`: evidence is stale or the search deadline was exceeded; returned results may exist.
-  - `unavailable`: no usable index could be consulted.
+- **Observable result and precedence:** first, no usable index yields `unavailable`. Otherwise a
+  stale index adds `stale_index`; if it is empty, the service returns `degraded` with no results
+  and `corpus_empty`. On a non-empty index, a timed-out search adds
+  `search_deadline_exceeded`. If a search has no matches or its best score is below threshold, it
+  returns `degraded` when the index is stale or the ranking timed out, even with zero results;
+  otherwise it returns `no_match` with `weak_evidence`. When matching evidence is selected, status
+  is `degraded` if stale or timed out and `ok` otherwise. Thus status precedence can qualify an
+  empty result: `degraded` does not promise that results exist, and zero results after a timed-out
+  search do not establish that the corpus lacks evidence.
+- **Status meanings:** `ok` means usable evidence was selected from a current index; `no_match`
+  means a completed search on a non-degraded index found an empty corpus or no sufficient lexical
+  evidence; `degraded` means the index may be stale or ranking exceeded its deadline, with zero or
+  more results; `unavailable` means no usable index could be consulted.
 - **Positive acceptance — `ok`:** a query supported by the configured corpus returns one or more
   cited results:
 
@@ -262,6 +275,13 @@ this draft.
   }
   ```
 
+- **Recovery distinction:** for `stale_index`, restore corpus access and refresh/rebuild; keep any
+  returned evidence qualified as stale. For `search_deadline_exceeded`, retry with a narrower
+  query or after ranking load subsides; zero results from incomplete ranking are not proof that the
+  corpus lacks evidence. If both warnings are present, both qualifications apply. Queue saturation
+  is instead a rate-limit error with no search response/status; reduce concurrent requests or retry
+  shortly.
+
 - **Negative acceptance — `no_match`:** missing evidence is explicit and has no results:
 
   ```json
@@ -286,8 +306,8 @@ this draft.
   }
   ```
 
-- **Positive acceptance — `degraded`:** a failed refresh with a last-good index can return cited
-  results, marked stale:
+- **Acceptance — `degraded` with stale matches:** a failed refresh with a usable last-good index
+  can return cited evidence and the `stale_index` warning:
 
   ```json
   {
@@ -323,6 +343,56 @@ this draft.
   }
   ```
 
+- **Acceptance — `degraded` with a stale empty index:** after a failed refresh, an empty
+  last-good index returns zero results with `corpus_empty` and `stale_index`:
+
+  ```json
+  {
+    "status": "degraded",
+    "results": [],
+    "corpus": {
+      "sourceKind": "filesystem",
+      "indexVersion": 1,
+      "documentCount": 0,
+      "chunkCount": 0
+    },
+    "counts": {
+      "candidates": 0,
+      "returned": 0,
+      "contentCharacters": 0,
+      "approximateTokens": 0
+    },
+    "truncated": false,
+    "limitsReached": [],
+    "warnings": ["corpus_empty", "stale_index"]
+  }
+  ```
+
+- **Acceptance — timed-out ranking with no matches:** the deadline warning qualifies the empty
+  result as `degraded`, not `no_match`:
+
+  ```json
+  {
+    "status": "degraded",
+    "results": [],
+    "corpus": {
+      "sourceKind": "filesystem",
+      "indexVersion": 1,
+      "documentCount": 1,
+      "chunkCount": 1
+    },
+    "counts": {
+      "candidates": 0,
+      "returned": 0,
+      "contentCharacters": 0,
+      "approximateTokens": 0
+    },
+    "truncated": false,
+    "limitsReached": [],
+    "warnings": ["search_deadline_exceeded", "weak_evidence"]
+  }
+  ```
+
 - **Negative acceptance — `unavailable`:** no configured or usable index returns no results and a
   safe warning, not an empty success:
 
@@ -349,8 +419,12 @@ this draft.
   ```
 
 - **Limitations and recovery:** retrieval returns evidence, not a synthesized answer. A caller
-  must not treat `no_match` or `unavailable` as an answer; after `degraded`, it must preserve the
-  stale qualification. Fix the source/build or query conditions and retry as appropriate.
+  must not treat `no_match` or `unavailable` as an answer. For `degraded` with `stale_index`,
+  restore corpus access and rebuild/refresh; keep any returned evidence qualified as stale. For
+  `search_deadline_exceeded`, retry with a narrower query or after search load subsides; zero
+  results from an incomplete ranking are not proof of absent corpus evidence. A bounded-queue
+  rejection is a rate-limit error, not a `degraded` search response; retry shortly. The warnings
+  identify these separate recovery paths.
 - **Open gaps:** there is no end-to-end test of a separate answer generator, because generation is
   not part of this capability. Search-deadline behavior is source-traced and ranking deadline
   handling is unit-tested, but service-level status projection for a forced timeout needs direct
@@ -361,8 +435,8 @@ this draft.
 - **Owner:** Platform maintainers own generic transport/application behavior; Doc RAG maintainers
   own this capability's tool and local metadata; standalone source-catalog maintainers own that
   catalog. The Platform Registry contract owner is not assigned in this repository.
-- **Lifecycle / evidence:** transport boundary `supported` / `partial`; external catalog mapping
-  `unassigned` / `missing`.
+- **Lifecycle / evidence:** transport boundary `unassigned` / `partial`; external catalog mapping
+  `unassigned` / `missing`. No explicit owner decision approving this entire rule was found.
 - **Controlling contract and revision:** [`package.json`](../package.json) and
   [`src/stdio.ts`](../src/stdio.ts) at the baseline SHA;
   Platform runtime/testkit `0.5.1`; local metadata in `server.json`,
