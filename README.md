@@ -6,6 +6,9 @@ Bounded lexical retrieval over one configured documentation corpus, packaged as 
 **Doc RAG retrieves evidence; the caller generates the answer.** It returns the smallest relevant
 passages with citations instead of loading whole documents into an agent context.
 
+See the [draft capability specification](docs/capability-specification.md) for rule IDs, lifecycle
+and evidence status, source/test traceability, acceptance examples, and open gaps.
+
 ## Deliberate boundaries
 
 This capability has no generation, embeddings, vector database, web search, arbitrary URL fetch,
@@ -88,6 +91,8 @@ authentication for this entrypoint.
 
 [`capability-profiles.json`](capability-profiles.json) declares one `local-filesystem-package`
 profile. It reads a caller-selected local corpus root through the local stdio process boundary.
+The [local configuration schema](schemas/local-configuration.schema.json) defines the profile's
+bounded configuration shape.
 
 There is no hosted profile, container image, or capability-owned cloud infrastructure. A supported
 data source is not evidence of a deployed hosted service. Hosted execution can be added only with a
@@ -114,14 +119,14 @@ alive while the index is building, absent, empty, or failed.
 
 The `corpus-index` readiness contributor reports:
 
-| Index condition                    | Readiness   | Retrieval behavior                                |
-| ---------------------------------- | ----------- | ------------------------------------------------- |
-| validated non-empty current index  | `ready`     | `status: ok` or `no_match`, depending on evidence |
-| last-good index after refresh fail | `degraded`  | `status: degraded` with `stale_index`             |
-| build in progress                  | `not_ready` | `status: unavailable` with `index_building`       |
-| no configured corpus               | `not_ready` | `status: unavailable` with `index_not_configured` |
-| empty index                        | `not_ready` | `status: no_match` with `corpus_empty`            |
-| failed first build                 | `not_ready` | `status: unavailable` with a safe corpus warning  |
+| Index condition                    | Readiness   | Retrieval behavior                                                 |
+| ---------------------------------- | ----------- | ------------------------------------------------------------------ |
+| validated non-empty current index  | `ready`     | `status: ok` or completed-search `no_match`, depending on evidence |
+| last-good index after refresh fail | `degraded`  | `status: degraded` with `stale_index`, with zero or more results   |
+| build in progress                  | `not_ready` | `status: unavailable` with `index_building`                        |
+| no configured corpus               | `not_ready` | `status: unavailable` with `index_not_configured`                  |
+| empty current index                | `not_ready` | `status: no_match` with `corpus_empty`                             |
+| failed first build                 | `not_ready` | `status: unavailable` with a safe corpus warning                   |
 
 Not-ready responses are deterministic and model-visible. The capability never returns a
 success-shaped empty result merely because its process started.
@@ -153,8 +158,13 @@ is useful across corpus sizes.
 | 0.30      | 1.000         | 0.936       | 0.917           | 0.852         |
 | 0.40      | 0.917         | 0.852       | 0.833           | 0.801         |
 
-A score is not probability, confidence, or correctness. Queries made only of common terms do not
-create evidence, and the service returns `no_match` when nothing clears the configured threshold.
+A score is not probability, confidence, or correctness. On a completed search against a
+non-degraded index, queries made only of common terms do not create evidence, and the service
+returns `no_match` when nothing clears the configured threshold. Stale-index or ranking-deadline
+conditions take precedence and return `degraded`, even with zero matches/results; use the warnings
+to distinguish stale evidence (`stale_index`) from incomplete ranking
+(`search_deadline_exceeded`). A bounded-queue rejection is a rate-limit error, not a search status;
+retry shortly.
 
 Ingestion bounds depth, directory entries, documents, per-document bytes, total bytes, concurrent
 reads, chunks, terms, estimated index memory, and build time. Retrieval bounds candidates, results,
@@ -176,12 +186,12 @@ for every claim.
 
 Statuses have distinct meanings:
 
-| Status        | Meaning                                                          |
-| ------------- | ---------------------------------------------------------------- |
-| `ok`          | Usable evidence was found                                        |
-| `no_match`    | The available corpus does not supply sufficient lexical evidence |
-| `degraded`    | Evidence may be stale or retrieval hit a deadline                |
-| `unavailable` | No usable index could be consulted                               |
+| Status        | Meaning                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `ok`          | Usable evidence was selected from a current index                                                 |
+| `no_match`    | A completed search on a non-degraded index found an empty corpus or insufficient lexical evidence |
+| `degraded`    | The index may be stale or ranking exceeded its deadline; zero or more results may be returned     |
+| `unavailable` | No usable index could be consulted                                                                |
 
 Never treat `no_match` or `unavailable` as an answer.
 
