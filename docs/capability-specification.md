@@ -14,19 +14,19 @@ these revisions when changing a contract.
 
 Lifecycle and evidence are separate:
 
-| Lifecycle | Meaning |
-| --- | --- |
-| `unassigned` | Behavior is observed, but no owner decision assigns intent. |
-| `proposed` | This specification proposes the rule; the owner has not accepted it. |
-| `supported` | The owner has explicitly approved the rule in repository guidance or review. This is not a claim of hosted or end-to-end support. |
-| `deprecated` | An owner has announced that the rule should no longer be used. |
-| `retired` | An owner has removed the rule and its replacement or removal is recorded. |
+| Lifecycle    | Meaning                                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `unassigned` | Behavior is observed, but no owner decision assigns intent.                                                                       |
+| `proposed`   | This specification proposes the rule; the owner has not accepted it.                                                              |
+| `supported`  | The owner has explicitly approved the rule in repository guidance or review. This is not a claim of hosted or end-to-end support. |
+| `deprecated` | An owner has announced that the rule should no longer be used.                                                                    |
+| `retired`    | An owner has removed the rule and its replacement or removal is recorded.                                                         |
 
-| Evidence | Meaning |
-| --- | --- |
-| `verified` | The current definition and a representative test agree for the stated case. |
-| `partial` | Some parts are traced or tested, but the complete rule or integration is not. |
-| `missing` | No current definition/test evidence was found for the claim. |
+| Evidence   | Meaning                                                                       |
+| ---------- | ----------------------------------------------------------------------------- |
+| `verified` | The current definition and a representative test agree for the stated case.   |
+| `partial`  | Some parts are traced or tested, but the complete rule or integration is not. |
+| `missing`  | No current definition/test evidence was found for the claim.                  |
 
 Tests establish behavior only for their exercised inputs. Mocks, fixtures, metadata, conformance
 harnesses, and local validation do not prove external-provider operation, deployment, correctness
@@ -39,14 +39,14 @@ this draft.
 
 ### Coverage map
 
-| Public surface or behavior | Local rule | Representative evidence | Gap |
-| --- | --- | --- | --- |
-| `search_docs` input/output and read-only boundary | DRAG-01 | Tool definition; search unit tests | Caller answer generation is outside this capability. |
-| Local configuration, corpus admission, and isolation | DRAG-02 | Configuration schema; filesystem and policy tests | Full allow/ignore lists remain source-controlled. |
-| Build, refresh, and retrieval readiness | DRAG-03 | Index lifecycle and search unit tests | No external deployment evidence. |
-| Chunking, provenance, truncation, and merging | DRAG-04 | Chunking and provenance tests | No composed test from heading chunker through merger. |
-| Ranking, thresholds, limits, and insufficient evidence | DRAG-05, DRAG-06 | Ranking evaluation and benchmark tests | Fixtures do not generalize to arbitrary corpora or answer generation. |
-| Platform transports and discovery metadata | DRAG-07 | Platform conformance tests; local metadata validator wiring | No external source-catalog or Platform Registry acceptance. |
+| Public surface or behavior                             | Local rule       | Representative evidence                                     | Gap                                                                   |
+| ------------------------------------------------------ | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| `search_docs` input/output and read-only boundary      | DRAG-01          | Tool definition; search unit tests                          | Caller answer generation is outside this capability.                  |
+| Local configuration, corpus admission, and isolation   | DRAG-02          | Configuration schema; filesystem and policy tests           | Full allow/ignore lists remain source-controlled.                     |
+| Build, refresh, and retrieval readiness                | DRAG-03          | Index lifecycle and search unit tests                       | No external deployment evidence.                                      |
+| Chunking, provenance, truncation, and merging          | DRAG-04          | Chunking and provenance tests                               | No composed test from heading chunker through merger.                 |
+| Ranking, thresholds, limits, and insufficient evidence | DRAG-05, DRAG-06 | Ranking evaluation and benchmark tests                      | Fixtures do not generalize to arbitrary corpora or answer generation. |
+| Platform transports and discovery metadata             | DRAG-07          | Platform conformance tests; local metadata validator wiring | No external source-catalog or Platform Registry acceptance.           |
 
 ### DRAG-01 — Read-only `search_docs` surface
 
