@@ -6,6 +6,9 @@ Bounded lexical retrieval over one configured documentation corpus, packaged as 
 **Doc RAG retrieves evidence; the caller generates the answer.** It returns the smallest relevant
 passages with citations instead of loading whole documents into an agent context.
 
+See the [draft capability specification](docs/capability-specification.md) for rule IDs, lifecycle
+and evidence status, source/test traceability, acceptance examples, and open gaps.
+
 ## Deliberate boundaries
 
 This capability has no generation, embeddings, vector database, web search, arbitrary URL fetch,
@@ -88,6 +91,8 @@ authentication for this entrypoint.
 
 [`capability-profiles.json`](capability-profiles.json) declares one `local-filesystem-package`
 profile. It reads a caller-selected local corpus root through the local stdio process boundary.
+The [local configuration schema](schemas/local-configuration.schema.json) defines the profile's
+bounded configuration shape.
 
 There is no hosted profile, container image, or capability-owned cloud infrastructure. A supported
 data source is not evidence of a deployed hosted service. Hosted execution can be added only with a
