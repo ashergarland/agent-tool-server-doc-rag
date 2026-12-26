@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CorpusUnavailableError } from '../../src/corpus/types.js';
 import { IndexManager } from '../../src/indexing/lifecycle.js';
 import { InMemoryMetrics } from '../../src/observability/metrics.js';
@@ -132,6 +132,99 @@ describe('documentation search service', () => {
     await stack.close();
   });
 
+  it.each([
+    { files: {}, status: 'degraded', warnings: ['corpus_empty', 'stale_index'] },
+    { files: corpus, status: 'degraded', warnings: ['stale_index', 'weak_evidence'] },
+  ])(
+    'reports an empty result from a stale index without inventing evidence',
+    async ({ files, status, warnings }) => {
+      let failing = false;
+      const source = new MemoryCorpusSource(files, {
+        listError: () => (failing ? new CorpusUnavailableError('gone', 'unreachable') : undefined),
+      });
+      const stack = await createTestStack(source);
+      failing = true;
+      await stack.index.refresh('manual');
+
+      const response = await stack.services.search.search({
+        query: 'kubernetes operator reconciliation',
+        limit: 5,
+      });
+      expect(response.status).toBe(status);
+      expect(response.warnings).toEqual(warnings);
+      expect(response.results).toEqual([]);
+      expect(response.counts).toEqual({
+        candidates: 0,
+        returned: 0,
+        contentCharacters: 0,
+        approximateTokens: 0,
+      });
+      expect(response.truncated).toBe(false);
+      expect(response.limitsReached).toEqual([]);
+      expect(response.corpus.documentCount).toBe(Object.keys(files).length);
+      expect(response.corpus.indexVersion).toBe(1);
+      await stack.close();
+    },
+  );
+
+  it('distinguishes a current completed no-match from incomplete ranking', async () => {
+    const files = Object.fromEntries([
+      ...Array.from({ length: 520 }, (_, index) => [
+        `a/${String(index).padStart(4, '0')}.md`,
+        `# Notes\n\nAlpha evidence number ${index}.`,
+      ]),
+      ...Array.from({ length: 800 }, (_, index) => [
+        `b/${String(index).padStart(4, '0')}.md`,
+        `# Notes\n\nUnrelated filler number ${index}.`,
+      ]),
+      ['target/evidence.md', '# Notes\n\nAlpha evidence target.'],
+    ]);
+    const stack = await createTestStack(new MemoryCorpusSource(files));
+    const input = { query: 'alpha', limit: 5, sourcePrefix: 'target/' };
+    const completed = await stack.services.search.search(input);
+    expect(completed.status).toBe('ok');
+    expect(completed.results.map((result) => result.source)).toEqual(['target/evidence.md']);
+
+    const noMatch = await stack.services.search.search({ ...input, query: 'quasar' });
+    expect(noMatch.status).toBe('no_match');
+    expect(noMatch.warnings).toEqual(['weak_evidence']);
+    expect(noMatch.results).toEqual([]);
+    expect(noMatch.counts).toEqual({
+      candidates: 0,
+      returned: 0,
+      contentCharacters: 0,
+      approximateTokens: 0,
+    });
+    expect(noMatch.truncated).toBe(false);
+    expect(noMatch.limitsReached).toEqual([]);
+
+    const index = stack.index.currentIndex()!;
+    const search = index.search.bind(index);
+    const spy = vi
+      .spyOn(index, 'search')
+      .mockImplementation((query, options) =>
+        search(query, { ...options, now: () => options.deadlineMs! + 1 }),
+      );
+    try {
+      const timedOut = await stack.services.search.search(input);
+      expect(timedOut.status).toBe('degraded');
+      expect(timedOut.warnings).toEqual(['search_deadline_exceeded', 'weak_evidence']);
+      expect(timedOut.results).toEqual([]);
+      expect(timedOut.counts).toEqual({
+        candidates: 0,
+        returned: 0,
+        contentCharacters: 0,
+        approximateTokens: 0,
+      });
+      expect(timedOut.truncated).toBe(false);
+      expect(timedOut.limitsReached).toEqual([]);
+      expect(stack.metrics.snapshot().counters['search.deadline_exceeded']).toBe(1);
+    } finally {
+      spy.mockRestore();
+      await stack.close();
+    }
+  });
+
   it('limits results per source for diversity', async () => {
     const repetitive = Object.fromEntries(
       Array.from({ length: 3 }, (_, index) => [
@@ -237,6 +330,37 @@ describe('documentation search service', () => {
 
     expect(results.some((result) => result.status === 'fulfilled')).toBe(true);
     await index.close();
+  });
+
+  it('refuses a full queue with a rate-limit error rather than a degraded response', async () => {
+    const stack = await createTestStack(new MemoryCorpusSource(corpus));
+    const service = new DocumentationSearchService(
+      stack.index,
+      { ...stack.config.search, maxConcurrent: 1, queueLimit: 0 },
+      stack.metrics,
+    );
+    const snapshot = stack.index.snapshot.bind(stack.index);
+    let refusal: Promise<void> | undefined;
+    const spy = vi.spyOn(stack.index, 'snapshot').mockImplementationOnce(() => {
+      refusal = expect(
+        service.search({ query: 'rotate API keys', limit: 5 }),
+      ).rejects.toMatchObject({
+        code: 'rate_limited',
+        message: 'The search queue is full; retry shortly',
+      });
+      return snapshot();
+    });
+    try {
+      const response = await service.search({ query: 'rotate API keys', limit: 5 });
+      expect(response.status).toBe('ok');
+      expect(refusal).toBeDefined();
+      await refusal;
+      expect(stack.metrics.snapshot().counters['search.queue.rejected']).toBe(1);
+      expect(stack.metrics.snapshot().counters['search.deadline_exceeded']).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+      await stack.close();
+    }
   });
 
   it('records safe aggregate metrics only', async () => {
