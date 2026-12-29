@@ -1,5 +1,5 @@
 import type { SearchLimits } from '../../src/config/index.js';
-import type { DocumentChunk } from '../../src/indexing/chunking.js';
+import { chunkDocument, type DocumentChunk } from '../../src/indexing/chunking.js';
 import type { ScoredChunk } from '../../src/indexing/inverted-index.js';
 import {
   selectSearchResults,
@@ -47,6 +47,69 @@ const expectCitationCoverage = (result: SearchResultItem, sourceLines: readonly 
 };
 
 describe('provenance-safe search result merging', () => {
+  it('passes real Markdown heading boundaries through chunking and selection', () => {
+    const sourceLines = [
+      '# Operations',
+      '## Readiness',
+      '',
+      '```text',
+      `first ${'readiness '.repeat(11)}`,
+      '```',
+      '```text',
+      `second ${'readiness '.repeat(11)}`,
+      '```',
+      '## Diagnostics',
+      '',
+      'Inspect the configured probe mode.',
+    ];
+    const chunks = chunkDocument({
+      source: 'operations.md',
+      format: 'markdown',
+      text: sourceLines.join('\n'),
+      revision: 'rev1',
+      truncated: false,
+      limits: { ...testConfig().indexLimits, chunkMinChars: 0, chunkMaxChars: 200 },
+    });
+    const readiness = chunks.filter(
+      (entry) => entry.sectionPath.join('/') === 'Operations/Readiness',
+    );
+    const diagnostics = chunks.find(
+      (entry) => entry.sectionPath.join('/') === 'Operations/Diagnostics',
+    );
+    expect(readiness).toHaveLength(2);
+    expect(diagnostics).toBeDefined();
+    const [earlier, later] = readiness as [DocumentChunk, DocumentChunk];
+    expect(earlier.endLine + 1).toBe(later.startLine);
+    expect(later.endLine + 1).toBe(diagnostics!.startLine);
+    expect([earlier.truncated, later.truncated, diagnostics!.truncated]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+
+    const merged = select([scored(later, 0.9), scored(earlier, 0.8)]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({
+      source: 'operations.md',
+      section: 'Readiness',
+      sectionPath: ['Operations', 'Readiness'],
+      startLine: 2,
+      endLine: 9,
+      truncated: false,
+    });
+    expectCitationCoverage(merged[0]!, sourceLines);
+    expect(merged[0]!.id).not.toBe(earlier.id);
+    expect(merged[0]!.id).not.toBe(later.id);
+
+    const separated = select([scored(later, 0.9), scored(diagnostics!, 0.8)]);
+    expect(separated.map((result) => result.id)).toEqual([later.id, diagnostics!.id]);
+    expect(separated.map((result) => result.sectionPath)).toEqual([
+      ['Operations', 'Readiness'],
+      ['Operations', 'Diagnostics'],
+    ]);
+    for (const result of separated) expectCitationCoverage(result, sourceLines);
+  });
+
   const sourceLines = [
     '# Operations',
     '## Readiness',

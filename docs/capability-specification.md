@@ -39,14 +39,14 @@ this draft.
 
 ### Coverage map
 
-| Public surface or behavior                             | Local rule       | Representative evidence                                     | Gap                                                                   |
-| ------------------------------------------------------ | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `search_docs` input/output and read-only boundary      | DRAG-01          | Tool definition; search unit tests                          | Caller answer generation is outside this capability.                  |
-| Local configuration, corpus admission, and isolation   | DRAG-02          | Configuration schema; filesystem and policy tests           | Full allow/ignore lists remain source-controlled.                     |
-| Build, refresh, and retrieval readiness                | DRAG-03          | Index lifecycle and search unit tests                       | No external deployment evidence.                                      |
-| Chunking, provenance, truncation, and merging          | DRAG-04          | Chunking and provenance tests                               | No composed test from heading chunker through merger.                 |
-| Ranking, thresholds, limits, and insufficient evidence | DRAG-05, DRAG-06 | Ranking evaluation and benchmark tests                      | Fixtures do not generalize to arbitrary corpora or answer generation. |
-| Platform transports and discovery metadata             | DRAG-07          | Platform conformance tests; local metadata validator wiring | No external source-catalog or Platform Registry acceptance.           |
+| Public surface or behavior                             | Local rule       | Representative evidence                                                                                                           | Gap                                                                                                               |
+| ------------------------------------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `search_docs` input/output and read-only boundary      | DRAG-01          | Tool definition; search unit tests                                                                                                | Caller answer generation is outside this capability.                                                              |
+| Local configuration, corpus admission, and isolation   | DRAG-02          | Configuration schema; filesystem and policy tests                                                                                 | Full allow/ignore lists remain source-controlled.                                                                 |
+| Build, refresh, and retrieval readiness                | DRAG-03          | Index lifecycle and search unit tests                                                                                             | No external deployment evidence.                                                                                  |
+| Chunking, provenance, truncation, and merging          | DRAG-04          | Chunking and provenance tests; [DDD-2 composed local evidence](ddd-2-retrieval-evidence.md#drag-04-composed-fixture)              | No hosted-corpus or deployment-level end-to-end evidence.                                                         |
+| Ranking, thresholds, limits, and insufficient evidence | DRAG-05, DRAG-06 | Ranking evaluation, benchmark, and [DDD-2 local status evidence](ddd-2-retrieval-evidence.md#drag-06-degraded-retrieval-fixtures) | Fixtures do not generalize to arbitrary corpora or answer generation; deadlines and queue refusal use test seams. |
+| Platform transports and discovery metadata             | DRAG-07          | Platform conformance tests; local metadata validator wiring                                                                       | No external source-catalog or Platform Registry acceptance.                                                       |
 
 ### DRAG-01 — Read-only `search_docs` surface
 
@@ -146,14 +146,17 @@ this draft.
 - **Owner:** Doc RAG maintainers.
 - **Lifecycle / evidence:** `proposed` / `partial`. Chunking and provenance are explicit repository
   behavior; the exact merge rule is proposed here as specification intent, although current code
-  implements the observed rule. The cross-stage heading-boundary case is not tested end-to-end.
+  implements the observed rule. The local cross-stage heading case is composed across chunking and
+  selection; this does not establish hosted-corpus or deployment-level end-to-end behavior.
 - **Controlling contract and revision:** [`src/indexing/chunking.ts`](../src/indexing/chunking.ts)
   and [`src/search/service.ts`](../src/search/service.ts) at the baseline SHA; result fields are
   bounded by [`src/tools/definitions.ts`](../src/tools/definitions.ts).
 - **Representative evidence:** [`tests/indexing/chunking.test.ts`](../tests/indexing/chunking.test.ts)
   (headings, line ranges, grapheme limits, document truncation) and
   [`tests/unit/search-provenance.test.ts`](../tests/unit/search-provenance.test.ts) (adjacent
-  merge ordering, provenance coverage, and refusal across a section transition).
+  merge ordering, provenance coverage, and refusal across a section transition, including a
+  composed local Markdown fixture through chunking and result selection; see the
+  [DDD-2 evidence record](ddd-2-retrieval-evidence.md#drag-04-composed-fixture).
 - **Inputs and prerequisites:** admitted documents are split on format-aware structures. Markdown
   headings, paragraphs, fenced code, structured members, and source declarations guide boundaries;
   long text is split without breaking grapheme clusters.
@@ -170,11 +173,9 @@ this draft.
   with continuous content and a line range covering both chunks.
 - **Negative acceptance:** chunks on opposite sides of a heading transition, with a different
   section path, do not merge. A truncated chunk also does not merge.
-- **Open gaps:** [`tests/unit/search-provenance.test.ts`](../tests/unit/search-provenance.test.ts)
-  uses hand-built chunks for merge behavior, while
-  [`tests/indexing/chunking.test.ts`](../tests/indexing/chunking.test.ts) tests heading chunking
-  separately. A composed fixture proving actual heading-produced chunks through selection/merging
-  is not present; owner approval of this proposed merge contract is also open.
+- **Open gaps:** the composed fixture is local and synthetic; it does not establish behavior for
+  arbitrary corpora, a hosted service, or deployment integration. Owner approval of this proposed
+  merge contract is also open.
 
 ### DRAG-05 — Lexical ranking, evidence threshold, and output budgets
 
@@ -217,12 +218,15 @@ this draft.
 - **Owner:** Doc RAG maintainers for retrieval statuses; the calling agent/application owns answer
   generation and claim selection.
 - **Lifecycle / evidence:** `unassigned` / `verified` for the status cases covered by unit and
-  benchmark tests; timeout-to-status projection is only partially covered. No explicit owner
-  decision approving this entire rule was found.
+  benchmark tests; timeout-to-status projection is partially covered by a deterministic service
+  test using the ranking clock seam. Queue refusal is covered through a reentrant test seam, not
+  ordinary overlapping ranking. No explicit owner decision approving this entire rule was found.
 - **Controlling contract and revision:** [`src/search/service.ts`](../src/search/service.ts) and
   [`src/tools/definitions.ts`](../src/tools/definitions.ts) at the baseline SHA.
 - **Representative evidence:** [`tests/unit/search.test.ts`](../tests/unit/search.test.ts)
-  (unconfigured, empty, weak evidence, stale index) and
+  (unconfigured, empty, weak evidence, stale matches, stale empty and unmatched indexes, current
+  no-match, simulated ranking deadline, and reentrant queue refusal; see the
+  [DDD-2 evidence record](ddd-2-retrieval-evidence.md#drag-06-degraded-retrieval-fixtures)) and
   [`tests/retrieval/benchmark.test.ts`](../tests/retrieval/benchmark.test.ts) (positive and
   insufficient-context corpus).
 - **Observable result and precedence:** first, no usable index yields `unavailable`. Otherwise a
@@ -426,9 +430,10 @@ this draft.
   rejection is a rate-limit error, not a `degraded` search response; retry shortly. The warnings
   identify these separate recovery paths.
 - **Open gaps:** there is no end-to-end test of a separate answer generator, because generation is
-  not part of this capability. Search-deadline behavior is source-traced and ranking deadline
-  handling is unit-tested, but service-level status projection for a forced timeout needs direct
-  coverage.
+  not part of this capability. The forced deadline uses an injected clock rather than elapsed-time
+  or load testing, and queue refusal is invoked reentrantly rather than demonstrated by ordinary
+  overlapping searches. These local fixtures do not establish hosted-provider or deployment
+  behavior.
 
 ### DRAG-07 — Transport and metadata ownership boundary
 
