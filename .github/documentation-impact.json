@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Search and tool contracts",
+    "owner": "Doc RAG maintainers",
+    "paths": ["src/search/", "src/tools/"],
+    "docs": ["docs/capability-specification.md", "docs/ddd-2-retrieval-evidence.md"]
+  },
+  {
+    "name": "Corpus and indexing",
+    "owner": "Doc RAG maintainers",
+    "paths": ["src/corpus/", "src/indexing/"],
+    "docs": ["docs/capability-specification.md", "docs/ddd-2-retrieval-evidence.md"]
+  },
+  {
+    "name": "Readiness and public configuration",
+    "owner": "Doc RAG maintainers",
+    "paths": [
+      ".env.example",
+      "capability-profiles.json",
+      "schemas/local-configuration.schema.json",
+      "src/capability.ts",
+      "src/config/",
+      "src/public.ts"
+    ],
+    "docs": ["docs/capability-specification.md", "docs/deployment-profiles.md"]
+  }
+]
